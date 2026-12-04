@@ -74,6 +74,7 @@ final class EKWindowProvider: EntryPresenterDelegate, EntryViewDelegate {
     /** Boilerplate generic setup for entry-window and root-view-controller  */
     private func setupWindowAndRootVC() -> EKRootViewController {
         let entryVC: EKRootViewController
+        discardEntryWindowIfSceneDisconnected()
         if entryWindow == nil {
             entryVC = EKRootViewController(with: self)
             entryWindow = EKWindow(with: entryVC)
@@ -84,6 +85,30 @@ final class EKWindowProvider: EntryPresenterDelegate, EntryViewDelegate {
         return entryVC
     }
     
+    /**
+     The system can disconnect a scene while the process keeps running (to reclaim memory in the background).
+     A window that was attached to that scene is never displayed again, so reusing it would make every later
+     entry invisible. Drop it, along with the entry it was showing, and let a new window be created.
+     */
+    private func discardEntryWindowIfSceneDisconnected() {
+        guard #available(iOS 13.0, *), let window = entryWindow else {
+            return
+        }
+        let connectedScenes = UIApplication.shared.connectedScenes
+        // An app that doesn't use scenes has nothing to compare against - keep the window.
+        guard !connectedScenes.isEmpty else {
+            return
+        }
+        if let scene = window.windowScene, connectedScenes.contains(scene) {
+            return
+        }
+        window.isHidden = true
+        window.windowScene = nil
+        entryWindow = nil
+        entryView = nil
+        entryQueue.removeAll()
+    }
+
     /**
      Privately used to display an entry
      */
